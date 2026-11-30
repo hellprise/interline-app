@@ -2,6 +2,7 @@ import type { Readable } from "node:stream";
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
@@ -37,6 +38,7 @@ export class ScheduleImportsService {
   private readonly prisma: PrismaService;
   private readonly repository: ScheduleImportsRepository;
   private readonly schedule: ScheduleRepository;
+  private readonly logger: Logger = new Logger(ScheduleImportsService.name);
 
   constructor(
     prisma: PrismaService,
@@ -75,7 +77,18 @@ export class ScheduleImportsService {
         status: "ready",
       };
     } catch (error) {
-      await this.repository.moveStatus(this.prisma, id, "receiving", "failed");
+      try {
+        await this.repository.moveStatus(
+          this.prisma,
+          id,
+          "receiving",
+          "failed",
+        );
+      } catch (cleanupError) {
+        this.logger.error(
+          `failed to move schedule import ${id} to failed: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+        );
+      }
 
       if (error instanceof ScheduleFileError) {
         throw new UnprocessableEntityException(error.message);
@@ -102,8 +115,13 @@ export class ScheduleImportsService {
   }
 
   async publish(id: number): Promise<PublishView> {
+    const PUBLISH_LOCK_KEY = 1001;
+
     const result: Promise<PublishView> = this.prisma.$transaction(
       async (tx) => {
+        // Serialize concurrent publishes across different imports so they never interleave diffs.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${PUBLISH_LOCK_KEY})`;
+
         // Check status first, because applyImport will succeed even if the import is not ready.
         if (!(await this.repository.moveStatus(tx, id, "ready", "published"))) {
           const status = await this.repository.status(tx, id);

@@ -5,6 +5,7 @@ import {
   ParseIntPipe,
   Post,
   Req,
+  UnsupportedMediaTypeException,
 } from "@nestjs/common";
 import type { Request } from "express";
 import {
@@ -22,6 +23,12 @@ export class ScheduleImportsController {
 
   @Post()
   importCsv(@Req() req: Request): Promise<ImportView> {
+    if (!req.is("text/csv")) {
+      throw new UnsupportedMediaTypeException(
+        "Invalid content type. Expected text/csv.",
+      );
+    }
+
     return this.scheduleImportsService.importCsv(req);
   }
 
