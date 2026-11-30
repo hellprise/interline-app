@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@interline/contracts": "workspace:*",
+    "@interline/schedule-import": "workspace:*",
     "@nestjs/common": "^12.3.2",
     "@nestjs/config": "^12.1.0",
     "@nestjs/core": "^12.3.2",
