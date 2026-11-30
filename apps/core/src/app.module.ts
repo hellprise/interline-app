@@ -8,6 +8,7 @@ import { HealthController } from "./health.controller.ts";
 import { EnvSchema } from "./config/env.schema.ts";
 import { AppConfigModule } from "./config/app-config.module.ts";
 import { PrismaModule } from "./prisma/prisma.module.ts";
+import { ScheduleImportsModule } from "./schedule-imports/schedule-imports.module.ts";
 
 @Module({
   controllers: [HealthController],
@@ -16,6 +17,7 @@ import { PrismaModule } from "./prisma/prisma.module.ts";
     AppConfigModule,
     PrismaModule,
     FlightsModule,
+    ScheduleImportsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },

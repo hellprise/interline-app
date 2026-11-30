@@ -7,11 +7,21 @@ datasource db {
   provider = "postgresql"
 }
 
+enum ScheduleImportStatus {
+  receiving
+  ready
+  failed
+  published
+
+  @@map("schedule_import_status")
+}
+
 model Airline {
   code String @id
   name String
 
-  flights Flight[]
+  flights       Flight[]
+  stagedFlights StagedFlight[]
 
   @@map("airlines")
 }
@@ -21,8 +31,10 @@ model Airport {
   name    String
   country String
 
-  departures Flight[] @relation("departures")
-  arrivals   Flight[] @relation("arrivals")
+  departures       Flight[]       @relation("departures")
+  arrivals         Flight[]       @relation("arrivals")
+  stagedDepartures StagedFlight[] @relation("stagedDepartures")
+  stagedArrivals   StagedFlight[] @relation("stagedArrivals")
 
   @@map("airports")
 }
@@ -37,9 +49,38 @@ model Flight {
   depTimeUtc  DateTime @map("dep_time_utc") @db.Timestamptz
   arrTimeUtc  DateTime @map("arr_time_utc") @db.Timestamptz
 
-  airline     Airline @relation(fields: [airlineCode], references: [code])
+  airline     Airline @relation(fields: [airlineCode], references: [code], onUpdate: Restrict)
   origin      Airport @relation("departures", fields: [depAirport], references: [iata])
   destination Airport @relation("arrivals", fields: [arrAirport], references: [iata])
 
   @@map("flights")
+}
+
+model ScheduleImport {
+  id        Int                  @id @default(autoincrement())
+  status    ScheduleImportStatus @default(receiving)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz()
+
+  rows StagedFlight[]
+
+  @@map("schedule_imports")
+}
+
+model StagedFlight {
+  importId    Int      @map("import_id")
+  key         String   @map("flight_key")
+  airlineCode String   @map("airline_code")
+  number      Int      @map("flight_number")
+  depAirport  String   @map("dep_airport")
+  arrAirport  String   @map("arr_airport")
+  depTimeUtc  DateTime @map("dep_time_utc") @db.Timestamptz
+  arrTimeUtc  DateTime @map("arr_time_utc") @db.Timestamptz
+
+  scheduleImport ScheduleImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  airline        Airline        @relation(fields: [airlineCode], references: [code], onUpdate: Restrict)
+  origin         Airport        @relation("stagedDepartures", fields: [depAirport], references: [iata])
+  destination    Airport        @relation("stagedArrivals", fields: [arrAirport], references: [iata])
+
+  @@id([importId, key]) // to avoid duplicates -> P2002
+  @@map("staged_flights")
 }

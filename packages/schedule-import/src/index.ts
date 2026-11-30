@@ -9,4 +9,5 @@ export {
   type ImportOptions,
   type ImportResult,
   type RowError,
+  ScheduleFileError,
 } from "./import-schedule.ts";
