@@ -26,7 +26,7 @@ export interface ImportOptions {
   onBatch: (rows: ScheduleRow[]) => Promise<void>;
   batchSize?: number;
   signal?: AbortSignal;
-  maxErrors?: number; // how many errors to allow before aborting the import. Defaults to 100.
+  maxErrors?: number; // how many errors to allow for the invalid rows. Defaults to 100.
 }
 interface ParsedRecord {
   record: Record<string, string | undefined>;
