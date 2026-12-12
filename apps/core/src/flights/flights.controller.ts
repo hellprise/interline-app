@@ -1,11 +1,12 @@
 import { Controller, Get, NotFoundException, Param } from "@nestjs/common";
-import { FlightsService, type FlightView } from "./flights.service.ts";
+import { FlightsService } from "./flights.service.ts";
 import {
   ParseFlightKeyPipe,
   type ParsedFlightKey,
 } from "./parse-flight-key.pipe.ts";
+import type { FlightJson } from "@interline/contracts";
 
-@Controller("flights")
+@Controller("/v1/flights")
 export class FlightsController {
   private readonly flightService: FlightsService;
 
@@ -16,7 +17,7 @@ export class FlightsController {
   @Get("/:key")
   async findByKey(
     @Param("key", ParseFlightKeyPipe) parsed: ParsedFlightKey,
-  ): Promise<FlightView> {
+  ): Promise<FlightJson> {
     const flight = await this.flightService.findByKey(parsed);
 
     if (flight === null)

@@ -1,5 +1,6 @@
 declare const flightKeyBrand: unique symbol;
 export type FlightKey = string & { readonly [flightKeyBrand]: "FlightKey" };
+export type { Availability, CabinSeats, FlightJson } from "./flight.ts";
 
 interface FormatFlightKeyParams {
   airline: string;

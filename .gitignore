@@ -10,3 +10,7 @@ dist
 .DS_Store
 .idea/
 .vscode/
+
+# web (front-end) service
+.next/
+next-env.d.ts
