@@ -10,20 +10,21 @@ export function Seats({ availability }: { availability: Availability }) {
   }
 
   return (
-    <section>
-      <header>
-        <div>Cabin</div>
-        <div>Seats left</div>
-      </header>
-
-      <div>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Cabin</th>
+          <th scope="col">Seats left</th>
+        </tr>
+      </thead>
+      <tbody>
         {availability.cabins.map((c) => (
-          <div key={c.cabin}>
-            <div>{c.cabin}</div>
-            <div>{c.available}</div>
-          </div>
+          <tr key={c.cabin}>
+            <td>{c.cabin}</td>
+            <td>{c.available}</td>
+          </tr>
         ))}
-      </div>
-    </section>
+      </tbody>
+    </table>
   );
 }

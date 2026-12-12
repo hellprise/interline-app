@@ -38,10 +38,13 @@ export async function getFlight(
 
   let res: Response;
   try {
-    res = await deps.fetch(`${deps.baseUrl}/v1/flights/${parsed.key}`, {
-      cache: "no-store", // Seat availability changes frequently, so never serve a cached response.
-      signal: AbortSignal.timeout(deps.timeoutMs), // Prevent a hanging core from stalling page rendering.
-    });
+    res = await deps.fetch(
+      `${deps.baseUrl.replace(/\/+$/, "")}/v1/flights/${parsed.key}`,
+      {
+        cache: "no-store", // Seat availability changes frequently, so never serve a cached response.
+        signal: AbortSignal.timeout(deps.timeoutMs), // Prevent a hanging core from stalling page rendering.
+      },
+    );
   } catch (error) {
     throw new CoreRequestError("core did not answer", { cause: error });
   }
@@ -49,8 +52,15 @@ export async function getFlight(
   if (res.status === 404) return { kind: "not-found" };
   if (!res.ok) throw new CoreRequestError(`core answered ${res.status}`);
 
+  let flight: FlightJson;
+  try {
+    flight = (await res.json()) as FlightJson;
+  } catch (error) {
+    throw new CoreRequestError("core returned invalid JSON", { cause: error });
+  }
+
   return {
     kind: "found",
-    flight: (await res.json()) as FlightJson,
+    flight: flight,
   };
 }
