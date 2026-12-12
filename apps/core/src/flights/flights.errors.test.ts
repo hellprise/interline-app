@@ -27,7 +27,7 @@ afterAll(async () => await app.close());
 it("a failure in FlightService is a 500 problem without its message", async () => {
   vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
   const res = await request(app.getHttpServer()).get(
-    "/flights/Q7-123-2026-11-05",
+    "/v1/flights/Q7-123-2026-11-05",
   );
   expect(res.status).toBe(500);
   expect(res.text).not.toContain("db is down");

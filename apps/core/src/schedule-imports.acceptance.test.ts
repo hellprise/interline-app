@@ -1,4 +1,5 @@
 // Acceptance tests for the Prisma lesson 2 project stage (schedule import through staging) — apps/core.
+// Walking skeleton part 1 version: GET /flights/:key moved to /v1/flights/:key.
 // Copy this file to apps/core/src/schedule-imports.acceptance.test.ts and do not edit it.
 // It needs a running Postgres and DATABASE_URL pointing at it: apps/core/.env locally, the job env in CI.
 // The file creates its own database on that server, applies prisma/migrations with `prisma migrate deploy`,
@@ -84,7 +85,7 @@ function publish(id: number | string) {
   return request(server()).post(`/v1/schedule-imports/${id}/publish`);
 }
 
-// The live schedule, as plain rows: what GET /flights/:key reads from.
+// The live schedule, as plain rows: what GET /v1/flights/:key reads from.
 async function schedule(): Promise<string[]> {
   const rows = await sql<{ row: string }>(
     `SELECT concat_ws(' ', flight_key, dep_airport, arr_airport,
@@ -294,8 +295,8 @@ describe("POST /v1/schedule-imports/:id/publish", () => {
     expect(await statusOf(firstId)).toBe("published");
     expect(await schedule()).toEqual(AFTER_FIRST);
 
-    expect((await request(server()).get("/flights/Q7-126-2026-11-02")).status).toBe(200);
-    expect((await request(server()).get("/flights/Q7-125-2026-11-02")).status).toBe(404);
+    expect((await request(server()).get("/v1/flights/Q7-126-2026-11-02")).status).toBe(200);
+    expect((await request(server()).get("/v1/flights/Q7-125-2026-11-02")).status).toBe(404);
   });
 
   it("the same import again is a 409 problem, and nothing changes", async () => {

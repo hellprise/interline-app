@@ -1,4 +1,6 @@
 // Acceptance tests for the Prisma lesson 1 project stage (Postgres behind apps/core) — apps/core.
+// Walking skeleton part 1 version: the flight routes live under /v1, and a flight comes with its seats.
+// Without a real engine client yet, the seats are { status: "unavailable" }.
 // Copy this file to apps/core/src/db.acceptance.test.ts and do not edit it.
 // It needs a running Postgres and DATABASE_URL pointing at it: apps/core/.env locally, the job env in CI.
 // The file creates its own database on that server, applies prisma/migrations with `prisma migrate deploy`,
@@ -207,8 +209,8 @@ describe("the app on the test database", () => {
     expect(config?.port).toBeTypeOf("number");
   });
 
-  it("GET /flights/:key reads the flight, its airline and its airports from the database", async () => {
-    const res = await request(server()).get("/flights/Q7-123-2026-11-02");
+  it("GET /v1/flights/:key reads the flight, its airline and its airports from the database", async () => {
+    const res = await request(server()).get("/v1/flights/Q7-123-2026-11-02");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toMatch(/^application\/json/);
     expect(res.body).toEqual({
@@ -219,11 +221,12 @@ describe("the app on the test database", () => {
       to: { iata: "MAD", name: "Madrid", country: "ES" },
       departure: "2026-11-02T08:00:00.000Z",
       arrival: "2026-11-02T09:30:00.000Z",
+      availability: { status: "unavailable" },
     });
   });
 
   it("a valid key with no flight behind it is a 404 problem that names the key", async () => {
-    const res = await request(server()).get("/flights/Q7-999-2026-11-02");
+    const res = await request(server()).get("/v1/flights/Q7-999-2026-11-02");
     expect(res.status).toBe(404);
     expect(res.headers["content-type"]).toMatch(/^application\/problem\+json/);
     // Matchers are typed `any`; parking one in an `unknown` keeps typed lint (no-unsafe-assignment) quiet.
@@ -233,12 +236,12 @@ describe("the app on the test database", () => {
       title: "Not Found",
       status: 404,
       detail,
-      instance: "/flights/Q7-999-2026-11-02",
+      instance: "/v1/flights/Q7-999-2026-11-02",
     });
   });
 
   it("closing the app closes its database connections", async () => {
-    await request(server()).get("/flights/Q7-123-2026-11-02"); // the pool has a connection now
+    await request(server()).get("/v1/flights/Q7-123-2026-11-02"); // the pool has a connection now
     expect(await appConnections()).toBeGreaterThan(0);
     await app?.close();
     closed = true;

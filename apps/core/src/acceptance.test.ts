@@ -2,6 +2,7 @@
 // 5xx errors that keep their status and hide their text) — apps/core.
 // Prisma lesson 1 version: FlightsService reads the database now, so the HTTP contract part
 // replaces it with an echo stub, and every env example carries a DATABASE_URL.
+// Walking skeleton part 1 version: the flight routes live under /v1, /health stays at the root.
 // Copy this file over apps/core/src/acceptance.test.ts and do not edit it.
 // `pnpm test` runs it; `pnpm typecheck` checks the expectTypeOf lines (tsc checks them, not Vitest).
 // The HTTP part uses supertest, which listens on a random local port.
@@ -155,22 +156,22 @@ describe("HTTP contract", () => {
     expect(res.body).toEqual({ status: "ok" });
   });
 
-  it("GET /flights/:key returns the parsed key as JSON", async () => {
-    const res = await request(app.getHttpServer()).get("/flights/Q7-123-2026-11-02");
+  it("GET /v1/flights/:key returns the parsed key as JSON", async () => {
+    const res = await request(app.getHttpServer()).get("/v1/flights/Q7-123-2026-11-02");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toMatch(/^application\/json/);
     expect(res.body).toEqual({ key: "Q7-123-2026-11-02", airline: "Q7", number: 123, date: "2026-11-02" });
   });
 
   it("decodes the path parameter before parsing it", async () => {
-    const res = await request(app.getHttpServer()).get("/flights/Q7%2D123%2D2026%2D11%2D02");
+    const res = await request(app.getHttpServer()).get("/v1/flights/Q7%2D123%2D2026%2D11%2D02");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ key: "Q7-123-2026-11-02", airline: "Q7", number: 123, date: "2026-11-02" });
   });
 
   it("the raw path parameter goes through ParseFlightKeyPipe", async () => {
     const transform = vi.spyOn(ParseFlightKeyPipe.prototype, "transform");
-    const res = await request(app.getHttpServer()).get("/flights/Q7-123-2026-11-02");
+    const res = await request(app.getHttpServer()).get("/v1/flights/Q7-123-2026-11-02");
     expect(res.status).toBe(200);
     expect(transform).toHaveBeenCalledWith("Q7-123-2026-11-02", expect.objectContaining({ type: "param", data: "key" }));
   });
@@ -180,8 +181,8 @@ describe("HTTP contract", () => {
     ["AA-0123-2026-11-02", "number"],
     ["AA-1-2026-02-30", "date"],
     ["garbage", "format"],
-  ])("GET /flights/%s returns a 400 invalid-flight-key problem with error '%s'", async (key, error) => {
-    const res = await request(app.getHttpServer()).get(`/flights/${key}`);
+  ])("GET /v1/flights/%s returns a 400 invalid-flight-key problem with error '%s'", async (key, error) => {
+    const res = await request(app.getHttpServer()).get(`/v1/flights/${key}`);
     expect(res.status).toBe(400);
     expect(res.headers["content-type"]).toMatch(/^application\/problem\+json/);
     // Matchers are typed `any`; parking one in an `unknown` keeps typed lint (no-unsafe-assignment) quiet.
@@ -191,7 +192,7 @@ describe("HTTP contract", () => {
       title: "Invalid flight key",
       status: 400,
       detail,
-      instance: `/flights/${key}`,
+      instance: `/v1/flights/${key}`,
       error,
     });
   });
@@ -212,7 +213,7 @@ describe("HTTP contract", () => {
   });
 
   it("a path parameter that is not valid percent-encoding is a 400 problem", async () => {
-    const res = await request(app.getHttpServer()).get("/flights/%ZZ");
+    const res = await request(app.getHttpServer()).get("/v1/flights/%ZZ");
     expect(res.status).toBe(400);
     expect(res.headers["content-type"]).toMatch(/^application\/problem\+json/);
     const detail: unknown = expect.any(String); // Express's "Failed to decode param ..."
@@ -221,7 +222,7 @@ describe("HTTP contract", () => {
       title: "Bad Request",
       status: 400,
       detail,
-      instance: "/flights/%ZZ",
+      instance: "/v1/flights/%ZZ",
     });
   });
 });
