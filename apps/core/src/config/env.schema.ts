@@ -9,7 +9,7 @@ export const EnvSchema = z.object({
   ENGINE_URL: z
     .url({ protocol: /^https?$/ })
     .refine((value) => {
-      if (!URL.canParse) return false;
+      if (!URL.canParse(value)) return false;
 
       const u = new URL(value);
       return !u.username && !u.password && !u.search && !u.hash;
