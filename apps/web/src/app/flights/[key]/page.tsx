@@ -10,7 +10,7 @@ export default async function FlightPage({
   const { key: rawKey } = await params;
   let key: string = rawKey;
   try {
-    key = decodeURIComponent((await params).key);
+    key = decodeURIComponent(rawKey);
   } catch {
     // Malformed percent-encoding is treated as an invalid flight key rather than 500.
   }

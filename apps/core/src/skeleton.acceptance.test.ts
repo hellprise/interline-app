@@ -1,12 +1,15 @@
-// Acceptance tests for the walking skeleton, part 1 — apps/core.
+// Acceptance tests for the walking skeleton, parts 1 and 2 — apps/core.
 // Copy this file to apps/core/src/skeleton.acceptance.test.ts and do not edit it.
 // GET /v1/flights/:key answers with the flight and its seats. Core asks engine for the seats through
-// the EngineClient port; here a fake engine stands behind the ENGINE_CLIENT token.
+// the EngineClient port. The first block puts a fake behind the ENGINE_CLIENT token; the second starts a real
+// HTTP server that plays engine and lets the app ask it over HTTP, configured by ENGINE_URL.
 // Like db.acceptance.test.ts, it needs a running Postgres and DATABASE_URL: the file creates its own
 // database, applies prisma/migrations, seeds one flight, starts the app on it and drops it at the end.
 // `pnpm typecheck` checks the expectTypeOf lines (tsc checks them, not Vitest).
 import "reflect-metadata";
 import { spawnSync } from "node:child_process";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import type { Availability, CabinSeats, FlightJson } from "@interline/contracts";
 import { Logger, type INestApplication } from "@nestjs/common";
@@ -23,6 +26,15 @@ const dbName = `core_skeleton_test_${process.pid}_${Date.now()}`;
 
 let testUrl = "";
 let admin: Client | undefined; // on the server's "postgres" database: creates and drops the test database
+
+// The engine of the second block: each test says how it answers.
+const silent: RequestListener = () => undefined;
+let engineAnswers: RequestListener = silent;
+const asked: string[] = [];
+const engine = createServer((req, res) => {
+  asked.push(`${req.method} ${req.url}`);
+  engineAnswers(req, res);
+});
 
 // The same server and credentials as DATABASE_URL, another database.
 function withDatabase(url: string, name: string): string {
@@ -73,12 +85,17 @@ beforeAll(async () => {
   } finally {
     await db.end();
   }
+  await new Promise<void>((resolve) => engine.listen(0, "127.0.0.1", resolve));
   // ConfigModule reads the environment when app.module.ts is evaluated: AppModule is imported after this.
   vi.stubEnv("DATABASE_URL", testUrl);
+  vi.stubEnv("ENGINE_URL", `http://127.0.0.1:${(engine.address() as AddressInfo).port}`);
+  vi.stubEnv("ENGINE_TIMEOUT_MS", "300");
 }, 60_000);
 
 afterAll(async () => {
   vi.unstubAllEnvs();
+  engine.closeAllConnections();
+  await new Promise((resolve) => engine.close(resolve));
   if (admin !== undefined) {
     await admin.query(`DROP DATABASE IF EXISTS ${escapeIdentifier(dbName)} WITH (FORCE)`);
     await admin.end();
@@ -187,19 +204,93 @@ describe("GET /v1/flights/:key with engine behind the EngineClient port", () => 
   });
 });
 
-describe("ENGINE_CLIENT without a fake", () => {
-  it("until part 2 brings the HTTP client, the default client answers EngineUnavailableError", async () => {
+describe("GET /v1/flights/:key with engine over HTTP, nothing overridden", () => {
+  let app: INestApplication | undefined;
+
+  function server() {
+    if (app === undefined) throw new Error("the app did not start: see the error of beforeAll");
+    return app.getHttpServer() as Parameters<typeof request>[0];
+  }
+
+  function json(status: number, body: unknown): RequestListener {
+    return (_req, res) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+  }
+
+  beforeAll(async () => {
     const { AppModule } = await import("./app.module.ts");
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    try {
-      const client = moduleRef.get<EngineClient>(ENGINE_CLIENT);
-      await expect(client.getAvailability("Q7-123-2026-11-02")).rejects.toBeInstanceOf(EngineUnavailableError);
-    } finally {
-      await moduleRef.close();
-    }
+    app = moduleRef.createNestApplication();
+    await app.init();
+  }, 30_000);
+
+  afterAll(async () => {
+    await app?.close();
   });
 
-  it("EngineUnavailableError is a plain Error with its own name: core forgives it and nothing else", () => {
+  afterEach(() => {
+    engineAnswers = silent;
+    asked.length = 0;
+    vi.restoreAllMocks();
+  });
+
+  it("engine answers: the seats of the page come from engine", async () => {
+    engineAnswers = json(200, { flightKey: "Q7-123-2026-11-02", cabins });
+    const res = await request(server()).get("/v1/flights/Q7-123-2026-11-02");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...flightWithoutSeats, availability: { status: "ok", cabins } });
+    expect(asked).toEqual(["GET /v1/flights/Q7-123-2026-11-02/availability"]);
+  });
+
+  it("engine fails with 503: 200 with the flight, seats unavailable, one warning with the key and the status", async () => {
+    const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    engineAnswers = json(503, {});
+    const res = await request(server()).get("/v1/flights/Q7-123-2026-11-02");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...flightWithoutSeats, availability: { status: "unavailable" } });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain("Q7-123-2026-11-02");
+    expect(String(warn.mock.calls[0]?.[0])).toContain("503");
+  });
+
+  it("engine hangs: core does not wait longer than ENGINE_TIMEOUT_MS and answers with the flight", async () => {
+    vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    const started = performance.now();
+    const res = await request(server()).get("/v1/flights/Q7-123-2026-11-02");
+    expect(performance.now() - started).toBeLessThan(2_500);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...flightWithoutSeats, availability: { status: "unavailable" } });
+  });
+
+  it("engine does not know the flight: 200 with the flight, seats unavailable — not a 404", async () => {
+    vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
+    engineAnswers = json(404, {});
+    const res = await request(server()).get("/v1/flights/Q7-123-2026-11-02");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ...flightWithoutSeats, availability: { status: "unavailable" } });
+  });
+
+  it("engine rejects the request with 400: a 500 problem, the details stay in the log", async () => {
+    vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
+    vi.spyOn(Logger, "error").mockImplementation(() => undefined);
+    engineAnswers = json(400, {});
+    const res = await request(server()).get("/v1/flights/Q7-123-2026-11-02");
+    expect(res.status).toBe(500);
+    expect(res.headers["content-type"]).toMatch(/^application\/problem\+json/);
+    expect(res.text).not.toContain("engine");
+  });
+
+  it("no flight and a bad key: engine is not asked", async () => {
+    expect((await request(server()).get("/v1/flights/Q7-999-2026-11-02")).status).toBe(404);
+    expect((await request(server()).get("/v1/flights/garbage")).status).toBe(400);
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("EngineUnavailableError", () => {
+  it("is a plain Error with its own name: core forgives it and nothing else", () => {
     const error = new EngineUnavailableError("engine is down");
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe("EngineUnavailableError");

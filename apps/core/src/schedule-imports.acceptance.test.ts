@@ -1,5 +1,6 @@
 // Acceptance tests for the Prisma lesson 2 project stage (schedule import through staging) — apps/core.
 // Walking skeleton part 1 version: GET /flights/:key moved to /v1/flights/:key.
+// Walking skeleton part 2 version: core has a real engine client, so ENGINE_URL points at a closed port.
 // Copy this file to apps/core/src/schedule-imports.acceptance.test.ts and do not edit it.
 // It needs a running Postgres and DATABASE_URL pointing at it: apps/core/.env locally, the job env in CI.
 // The file creates its own database on that server, applies prisma/migrations with `prisma migrate deploy`,
@@ -173,6 +174,8 @@ beforeAll(async () => {
   // ConfigModule reads the environment when app.module.ts is evaluated,
   // so the module is imported only after DATABASE_URL points at the test database.
   vi.stubEnv("DATABASE_URL", testUrl);
+  // Port 1 is never open: the answers must not depend on what listens on the default engine address.
+  vi.stubEnv("ENGINE_URL", "http://127.0.0.1:1");
   const { AppModule } = await import("./app.module.ts");
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = moduleRef.createNestApplication();

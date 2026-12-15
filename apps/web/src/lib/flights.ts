@@ -56,7 +56,9 @@ export async function getFlight(
   try {
     flight = (await res.json()) as FlightJson;
   } catch (error) {
-    throw new CoreRequestError("core returned invalid JSON", { cause: error });
+    throw new CoreRequestError("core sent an unreadable body", {
+      cause: error,
+    });
   }
 
   return {

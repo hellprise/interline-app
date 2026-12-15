@@ -17,4 +17,12 @@ export class AppConfigService {
   get databaseUrl(): string {
     return this.config.getOrThrow("DATABASE_URL", { infer: true });
   }
+
+  get engineUrl(): string {
+    return this.config.getOrThrow("ENGINE_URL", { infer: true });
+  }
+
+  get engineTimeoutMs(): number {
+    return this.config.getOrThrow("ENGINE_TIMEOUT_MS", { infer: true });
+  }
 }
