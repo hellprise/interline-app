@@ -2,8 +2,16 @@
   "name": "@interline/contracts",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./engine": "./src/engine.ts"
+  },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "generate:engine": "openapi-typescript https://raw.githubusercontent.com/hellprise/interline-contracts/a36b0319dd5ca202fe0ddc8da7c942d07534004c/openapi/engine.yaml --output src/engine.ts",
+    "check:engine": "pnpm run generate:engine --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0"
   }
 }

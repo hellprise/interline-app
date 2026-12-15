@@ -1,5 +1,6 @@
 // Acceptance tests for the Prisma lesson 1 project stage (Postgres behind apps/core) — apps/core.
 // Walking skeleton part 1 version: the flight routes live under /v1, and a flight comes with its seats.
+// Walking skeleton part 2 version: core has a real engine client, so ENGINE_URL points at a closed port.
 // Without a real engine client yet, the seats are { status: "unavailable" }.
 // Copy this file to apps/core/src/db.acceptance.test.ts and do not edit it.
 // It needs a running Postgres and DATABASE_URL pointing at it: apps/core/.env locally, the job env in CI.
@@ -191,6 +192,8 @@ describe("the app on the test database", () => {
     // ConfigModule reads the environment when app.module.ts is evaluated,
     // so the module is imported only after DATABASE_URL points at the test database.
     vi.stubEnv("DATABASE_URL", testUrl);
+    // Port 1 is never open: the answers must not depend on what listens on the default engine address.
+    vi.stubEnv("ENGINE_URL", "http://127.0.0.1:1");
     const { AppModule } = await import("./app.module.ts");
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
